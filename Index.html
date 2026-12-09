@@ -1,0 +1,788 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#e4f0f2" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0e171e" media="(prefers-color-scheme: dark)">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="He fichado">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<style>:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>
+<title>He fichado</title>
+<meta name="claude:search" content="Aplicación para el móvil para apuntar a qué hora has fichado al salir del trabajo. Muestra un calendario mensual, permite añadir, corregir o borrar fichajes de días anteriores y cuenta los días extra trabajados. Se parece a un registro de jornada o control horario.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap">
+<style>
+/* Diseño: una columna de móvil. Estado de hoy arriba, calendario mensual como pieza central, después el panel del día elegido y el resumen del mes. */
+:root {
+  --bg: #e4f0f2;
+  --surface: #ffffff;
+  --fg: #13202b;
+  --muted: #566a7a;
+  --line: #c7dce1;
+  --accent: #0b7285;
+  --on-accent: #ffffff;
+  --ok: #1a7a47;
+  --ok-bg: #dff2e7;
+  --warn: #9a5400;
+  --warn-bg: #fdeccf;
+  --extra: #6a3fb5;
+  --extra-bg: #ebe3f8;
+  --danger: #b3261e;
+  --font-body: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-display: 'Space Grotesk', 'Inter', system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0e171e;
+    --surface: #16222b;
+    --fg: #e7eef3;
+    --muted: #93a6b5;
+    --line: #2a3b48;
+    --accent: #4cc3dc;
+    --on-accent: #06222a;
+    --ok: #62d394;
+    --ok-bg: #143626;
+    --warn: #f0b85c;
+    --warn-bg: #3a2a10;
+    --extra: #bb9cf2;
+    --extra-bg: #2a2042;
+    --danger: #ff8a80;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0e171e;
+  --surface: #16222b;
+  --fg: #e7eef3;
+  --muted: #93a6b5;
+  --line: #2a3b48;
+  --accent: #4cc3dc;
+  --on-accent: #06222a;
+  --ok: #62d394;
+  --ok-bg: #143626;
+  --warn: #f0b85c;
+  --warn-bg: #3a2a10;
+  --extra: #bb9cf2;
+  --extra-bg: #2a2042;
+  --danger: #ff8a80;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body {
+  background: var(--bg);
+  color: var(--fg);
+  font: 400 16px/1.45 var(--font-body);
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 20px 40px;
+}
+.app { max-width: 480px; margin: 0 auto; display: grid; gap: 16px; }
+.app > * { min-width: 0; }
+
+h1 { font: 700 1.65rem/1.15 var(--font-display); margin: 0; text-wrap: balance; }
+.cab { display: flex; align-items: center; gap: 12px; }
+.logo { width: 52px; height: 52px; flex: none; }
+h2 { font: 600 1.1rem/1.25 var(--font-display); margin: 0; text-wrap: balance; }
+.fecha { color: var(--muted); margin: 4px 0 0; }
+.suave { color: var(--muted); margin: 0; }
+
+.aviso {
+  background: var(--warn-bg);
+  color: var(--warn);
+  border: 1px solid var(--warn);
+  border-radius: 10px;
+  padding: 12px 14px;
+  font-weight: 500;
+}
+
+.tarjeta {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  padding: 18px;
+  box-shadow: 0 1px 2px rgba(20, 50, 60, .06), 0 10px 28px rgba(20, 50, 60, .10);
+}
+
+.estado { display: grid; gap: 12px; }
+.estado.hecho { border-color: var(--ok); }
+.etiqueta { font-size: .8rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.estado.hecho .etiqueta { color: var(--ok); }
+.hora-grande { font: 700 2.6rem/1 var(--font-display); font-variant-numeric: tabular-nums; }
+
+.btn {
+  font: 600 1rem var(--font-body);
+  min-height: 48px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--fg);
+  padding: 0 16px;
+  cursor: pointer;
+}
+.btn.relleno { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.btn.grande { min-height: 60px; font-size: 1.2rem; border-radius: 999px; box-shadow: 0 8px 18px rgba(11, 114, 133, .35); }
+.btn.peligro { color: var(--danger); border-color: var(--danger); }
+.btn:active { transform: translateY(1px); }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+/* Calendario */
+.cal-cab { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.cal-cab h2 { text-transform: capitalize; text-align: center; flex: 1; }
+.nav {
+  width: 44px; height: 44px; flex: none;
+  border-radius: 10px; border: 1px solid var(--line);
+  background: var(--bg); color: var(--fg);
+  font-size: 1.25rem; cursor: pointer;
+}
+.nav:disabled { opacity: .35; cursor: default; }
+.sem, .rejilla { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.sem span { text-align: center; font-size: .72rem; font-weight: 600; letter-spacing: .06em; color: var(--muted); padding: 4px 0; }
+.celda {
+  min-height: 54px;
+  border-radius: 14px;
+  border: 2px solid transparent;
+  background: transparent;
+  color: var(--fg);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  font: inherit; padding: 2px 0; cursor: pointer;
+}
+.celda .n { font-weight: 600; font-size: .95rem; min-width: 24px; height: 24px; line-height: 24px; text-align: center; border-radius: 12px; }
+.celda .t { font-size: .68rem; min-height: .9em; font-variant-numeric: tabular-nums; }
+.celda.ok { background: var(--ok-bg); }
+.celda.ok .t { color: var(--ok); }
+.celda.extra { background: var(--extra-bg); }
+.celda.extra .t { color: var(--extra); }
+.celda.pend { border: 2px dashed var(--warn); }
+.celda.hoy .n { background: var(--accent); color: var(--on-accent); }
+.celda.sel { border: 2px solid var(--fg); }
+.celda:disabled { opacity: .35; cursor: default; }
+.celda.vacia { visibility: hidden; }
+.leyenda { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 12px 0 0; padding: 0; list-style: none; font-size: .78rem; color: var(--muted); }
+.leyenda li { display: flex; align-items: center; gap: 6px; }
+.muestra { width: 14px; height: 14px; border-radius: 4px; border: 2px solid transparent; }
+.muestra.ok { background: var(--ok-bg); border-color: var(--ok); }
+.muestra.extra { background: var(--extra-bg); border-color: var(--extra); }
+.muestra.pend { border: 2px dashed var(--warn); }
+
+/* Panel del día */
+.panel-dia { display: grid; gap: 12px; }
+.panel-dia h2 { text-transform: capitalize; }
+.campo { display: grid; gap: 6px; }
+.campo label { font-size: .82rem; font-weight: 500; color: var(--muted); }
+input[type="time"] {
+  font: 600 1.4rem var(--font-display);
+  font-variant-numeric: tabular-nums;
+  min-height: 52px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--fg);
+  width: 100%;
+  max-width: 200px;
+}
+.fila { display: flex; flex-wrap: wrap; gap: 8px; }
+.msg { margin: 0; min-height: 1.3em; font-size: .9rem; color: var(--danger); }
+.etq-extra { color: var(--extra); font-weight: 600; }
+
+/* Resumen */
+.resumen { padding: 0; overflow: hidden; }
+.resumen h2 { padding: 14px 16px 0; text-transform: capitalize; }
+.datos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 8px; }
+.dato { padding: 10px 16px 14px; border-left: 1px solid var(--line); display: grid; gap: 2px; align-content: start; }
+.dato:first-child { border-left: 0; }
+.dato b { font: 700 1.9rem/1 var(--font-display); font-variant-numeric: tabular-nums; }
+.dato span { font-size: .78rem; color: var(--muted); }
+.extra-lista { padding: 0 16px 14px; margin: 0; font-size: .88rem; color: var(--muted); }
+
+/* Plegables */
+.plegable { background: var(--surface); border: 1px solid var(--line); border-radius: 22px; box-shadow: 0 1px 2px rgba(20, 50, 60, .06), 0 10px 28px rgba(20, 50, 60, .10); }
+.plegable summary { padding: 14px 16px; min-height: 48px; font-weight: 600; cursor: pointer; }
+.plegable > div { padding: 0 16px 16px; display: grid; gap: 12px; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip {
+  min-width: 44px; min-height: 44px; border-radius: 10px;
+  border: 1px solid var(--line); background: var(--bg); color: var(--fg);
+  font: 600 .95rem var(--font-body); cursor: pointer;
+}
+.chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+textarea {
+  width: 100%; min-height: 110px; resize: vertical;
+  font: .8rem/1.4 ui-monospace, Menlo, Consolas, monospace;
+  background: var(--bg); color: var(--fg);
+  border: 1px solid var(--line); border-radius: 10px; padding: 10px;
+}
+.mejoras { margin: 0; padding-left: 1.1rem; display: grid; gap: 8px; }
+
+/* Aviso emergente */
+.toast-caja {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; pointer-events: none;
+  padding: 12px max(16px, env(safe-area-inset-left, 0px)) calc(12px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-right, 0px));
+}
+.toast {
+  pointer-events: auto; max-width: 480px; margin: 0 auto;
+  background: var(--fg); color: var(--bg);
+  border-radius: 10px; padding: 12px 14px;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+}
+.toast button { background: transparent; border: 0; color: inherit; font: 600 1rem var(--font-body); text-decoration: underline; min-height: 44px; padding: 0 8px; cursor: pointer; }
+
+/* Gatito de agradecimiento */
+.gato-fondo {
+  position: fixed; inset: 0; z-index: 30;
+  background: rgba(10, 25, 30, .55);
+  display: flex; align-items: center; justify-content: center;
+  padding: max(16px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) max(16px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
+}
+.gato-tarjeta {
+  background: var(--surface);
+  border-radius: 28px;
+  padding: 20px 20px 18px;
+  width: 100%; max-width: 340px;
+  display: grid; justify-items: center; gap: 12px;
+  text-align: center;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, .35);
+}
+.burbuja {
+  position: relative;
+  background: var(--ok-bg); color: var(--ok);
+  font: 700 1.15rem/1.25 var(--font-display);
+  border-radius: 18px; padding: 12px 16px;
+  text-wrap: balance;
+  margin-bottom: 8px;
+}
+.burbuja::after {
+  content: ""; position: absolute; left: 50%; bottom: -10px; margin-left: -10px;
+  border: 10px solid transparent; border-bottom: 0; border-top-color: var(--ok-bg);
+}
+.gato { width: min(220px, 70%); height: auto; display: block; }
+.gato-hora { margin: 0; color: var(--muted); font-size: .9rem; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .btn, .celda, .chip { transition: background-color .15s, transform .1s; }
+  .gato-tarjeta { animation: aparece .5s cubic-bezier(.2, 1.4, .4, 1) both; }
+  .cola { transform-origin: 146px 160px; animation: mueve .9s ease-in-out infinite alternate; }
+  .saludo { transform-origin: 136px 138px; animation: saluda .45s ease-in-out infinite alternate; }
+  .cor { animation: sube 2.2s ease-out infinite backwards; }
+  .c2 { animation-delay: .7s; }
+  .c3 { animation-delay: 1.4s; }
+  @keyframes aparece { from { opacity: 0; transform: translateY(24px) scale(.85); } to { opacity: 1; transform: none; } }
+  @keyframes mueve { from { transform: rotate(-9deg); } to { transform: rotate(9deg); } }
+  @keyframes saluda { from { transform: rotate(0deg); } to { transform: rotate(-16deg); } }
+  @keyframes sube { 0% { opacity: 0; transform: translateY(6px); } 25% { opacity: 1; } 100% { opacity: 0; transform: translateY(-26px); } }
+}
+</style>
+
+</head>
+<body>
+<main class="app">
+  <header class="cab">
+    <svg class="logo" viewBox="0 0 48 48" aria-hidden="true">
+      <g stroke="#2b3440" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round">
+        <path d="M8 24 L9 6 L22 14 Z" fill="#b9c4d0"/>
+        <path d="M40 24 L39 6 L26 14 Z" fill="#b9c4d0"/>
+        <ellipse cx="24" cy="29" rx="17" ry="14" fill="#b9c4d0"/>
+        <path d="M14 28 Q18 22 22 28 M26 28 Q30 22 34 28" fill="none"/>
+        <path d="M22 33 L26 33 L24 36 Z" fill="#f08aa0" stroke-width="1.5"/>
+      </g>
+    </svg>
+    <div>
+      <h1>He fichado</h1>
+      <p class="fecha" id="fecha"></p>
+    </div>
+  </header>
+
+  <div class="aviso" id="avisoDatos" role="alert" hidden>Este navegador no permite guardar datos. Lo que apuntes se perderá al cerrar la página.</div>
+  <div class="aviso" id="aviso" role="alert" hidden></div>
+
+  <section class="tarjeta estado" id="estado" aria-live="polite"></section>
+
+  <section class="tarjeta" aria-label="Calendario">
+    <div class="cal-cab">
+      <button type="button" class="nav" id="mesAnt" aria-label="Mes anterior">‹</button>
+      <h2 id="mesTitulo"></h2>
+      <button type="button" class="nav" id="mesSig" aria-label="Mes siguiente">›</button>
+    </div>
+    <div class="sem" aria-hidden="true"><span>L</span><span>M</span><span>X</span><span>J</span><span>V</span><span>S</span><span>D</span></div>
+    <div class="rejilla" id="rejilla"></div>
+    <ul class="leyenda">
+      <li><span class="muestra ok"></span>Fichado</li>
+      <li><span class="muestra extra"></span>Día extra</li>
+      <li><span class="muestra pend"></span>Sin apuntar</li>
+    </ul>
+  </section>
+
+  <section class="tarjeta panel-dia" id="panel"></section>
+
+  <section class="tarjeta resumen" id="resumen"></section>
+
+  <details class="plegable">
+    <summary>Mi jornada y aviso</summary>
+    <div>
+      <p class="suave">Los días que no marques aquí cuentan como días extra si fichas.</p>
+      <div class="chips" id="chips" role="group" aria-label="Días de trabajo habituales"></div>
+      <div class="campo">
+        <label for="horaAviso">Aviso si no he fichado a partir de las</label>
+        <input id="horaAviso" type="time" value="15:00">
+      </div>
+    </div>
+  </details>
+
+  <details class="plegable" id="detCopia">
+    <summary>Copia de seguridad</summary>
+    <div>
+      <p class="suave">Copia este texto y guárdalo donde quieras. Para restaurar, pégalo aquí y pulsa Restaurar.</p>
+      <textarea id="copia" aria-label="Datos en texto" spellcheck="false"></textarea>
+      <div class="fila">
+        <button type="button" class="btn" id="btnCopiar">Copiar</button>
+        <button type="button" class="btn" id="btnRestaurar">Restaurar</button>
+      </div>
+      <p class="msg" id="msgCopia" role="status"></p>
+    </div>
+  </details>
+
+  <details class="plegable">
+    <summary>Mejoras de esta versión</summary>
+    <div>
+      <ul class="mejoras">
+        <li>Calendario como pantalla principal: la app se abre directamente en el mes actual.</li>
+        <li>Editar fichajes: al tocar un día puedes añadir, cambiar o borrar la hora.</li>
+        <li>Aviso de salida: pasada la hora que elijas, si hoy no hay fichaje, aparece un aviso al abrir la app.</li>
+        <li>Días extra: cuenta los fichajes hechos en días fuera de tu jornada semanal.</li>
+        <li>Días sin apuntar: marca con borde discontinuo los días laborables pasados sin fichaje.</li>
+        <li>Deshacer: tras pulsar He fichado puedes anular el fichaje.</li>
+        <li>Copia de seguridad: se pueden copiar y restaurar todos los datos como texto.</li>
+      </ul>
+    </div>
+  </details>
+</main>
+
+<div class="gato-fondo" id="gato" hidden>
+  <div class="gato-tarjeta" role="dialog" aria-modal="true" aria-labelledby="gatoMsg">
+    <div class="burbuja" id="gatoMsg">¡Gracias por acordarte de fichar!</div>
+    <svg class="gato" viewBox="0 0 200 200" role="img" aria-label="Un gatito de dibujo animado te da las gracias">
+      <g stroke="#2b3440" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+        <g class="cola">
+          <path d="M146 162 C188 162 192 120 170 108" fill="none" stroke="#2b3440" stroke-width="17"/>
+          <path d="M146 162 C188 162 192 120 170 108" fill="none" stroke="#b9c4d0" stroke-width="11"/>
+        </g>
+        <ellipse cx="100" cy="152" rx="54" ry="40" fill="#b9c4d0"/>
+        <ellipse cx="100" cy="160" rx="32" ry="26" fill="#eef2f6" stroke="none"/>
+        <ellipse cx="78" cy="188" rx="17" ry="9" fill="#eef2f6"/>
+        <ellipse cx="122" cy="188" rx="17" ry="9" fill="#eef2f6"/>
+        <g class="saludo">
+          <path d="M136 138 Q160 130 164 104" fill="none" stroke="#2b3440" stroke-width="20"/>
+          <path d="M136 138 Q160 130 164 104" fill="none" stroke="#b9c4d0" stroke-width="14"/>
+          <circle cx="164" cy="100" r="10" fill="#eef2f6"/>
+        </g>
+        <path d="M58 66 L54 26 L90 48 Z" fill="#b9c4d0"/>
+        <path d="M142 66 L146 26 L110 48 Z" fill="#b9c4d0"/>
+        <path d="M62 56 L60 38 L78 49 Z" fill="#f4a9b8" stroke="none"/>
+        <path d="M138 56 L140 38 L122 49 Z" fill="#f4a9b8" stroke="none"/>
+        <ellipse cx="100" cy="88" rx="50" ry="42" fill="#b9c4d0"/>
+        <path d="M100 48 L100 58 M89 50 L91 59 M111 50 L109 59" fill="none" stroke="#8d9aa8"/>
+        <ellipse cx="68" cy="100" rx="9" ry="6" fill="#f4a9b8" stroke="none" opacity=".75"/>
+        <ellipse cx="132" cy="100" rx="9" ry="6" fill="#f4a9b8" stroke="none" opacity=".75"/>
+        <ellipse cx="100" cy="100" rx="17" ry="12" fill="#eef2f6" stroke="none"/>
+        <path d="M74 86 Q82 74 90 86" fill="none" stroke-width="4"/>
+        <path d="M110 86 Q118 74 126 86" fill="none" stroke-width="4"/>
+        <path d="M95 94 L105 94 L100 100 Z" fill="#f08aa0" stroke-width="2"/>
+        <path d="M100 100 L100 105 M100 105 Q94 111 88 106 M100 105 Q106 111 112 106" fill="none" stroke-width="2.5"/>
+        <path d="M64 98 L50 94 M64 103 L50 106 M136 98 L150 94 M136 103 L150 106" fill="none" stroke-width="2"/>
+      </g>
+      <g transform="translate(36 52)"><g class="cor c1"><path d="M0 -3 C-3 -9 -11 -4 0 6 C11 -4 3 -9 0 -3 Z" fill="#f06a8a"/></g></g>
+      <g transform="translate(170 62)"><g class="cor c2"><path d="M0 -3 C-3 -9 -11 -4 0 6 C11 -4 3 -9 0 -3 Z" fill="#f06a8a"/></g></g>
+      <g transform="translate(142 28)"><g class="cor c3"><path d="M0 -3 C-3 -9 -11 -4 0 6 C11 -4 3 -9 0 -3 Z" fill="#f06a8a"/></g></g>
+    </svg>
+    <p class="gato-hora" id="gatoHora"></p>
+    <button type="button" class="btn relleno" id="gatoOk">¡De nada!</button>
+  </div>
+</div>
+
+<div class="toast-caja" id="toast" hidden>
+  <div class="toast" role="status">
+    <span id="toastTxt"></span>
+    <button type="button" id="toastUndo" hidden>Deshacer</button>
+  </div>
+</div>
+
+<script>
+(function () {
+  var KEY = 'fichaje-salida-v1';
+  var MESES = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+  var DIAS_CORTO = ['dom','lun','mar','mié','jue','vie','sáb'];
+  var ORDEN = [1,2,3,4,5,6,0];
+  var ETQ = {1:'L',2:'M',3:'X',4:'J',5:'V',6:'S',0:'D'};
+  var NOMBRE = {1:'lunes',2:'martes',3:'miércoles',4:'jueves',5:'viernes',6:'sábado',0:'domingo'};
+  var RE_FECHA = /^\d{4}-\d{2}-\d{2}$/;
+  var RE_HORA = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+  var state = { entries: {}, settings: { workdays: [1,2,3,4,5], exit: '15:00' } };
+  var storageOk = true;
+
+  function $(id) { return document.getElementById(id); }
+  function pad(n) { return String(n).padStart(2, '0'); }
+  function keyOf(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+  function fromKey(k) { var p = k.split('-').map(Number); return new Date(p[0], p[1] - 1, p[2]); }
+  function hm(d) { return pad(d.getHours()) + ':' + pad(d.getMinutes()); }
+  function esDia(d) { return d.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' }); }
+  function isWork(d) { return state.settings.workdays.indexOf(d.getDay()) !== -1; }
+
+  /* Datos */
+  function sanitize(obj) {
+    if (!obj || typeof obj !== 'object' || !obj.entries || typeof obj.entries !== 'object') return null;
+    var out = { entries: {}, settings: { workdays: [1,2,3,4,5], exit: '15:00' } };
+    Object.keys(obj.entries).forEach(function (k) {
+      var v = obj.entries[k];
+      if (RE_FECHA.test(k) && typeof v === 'string' && RE_HORA.test(v)) out.entries[k] = v;
+    });
+    var s = obj.settings;
+    if (s && Array.isArray(s.workdays)) {
+      out.settings.workdays = s.workdays.filter(function (n, i, a) {
+        return Number.isInteger(n) && n >= 0 && n <= 6 && a.indexOf(n) === i;
+      });
+    }
+    if (s && typeof s.exit === 'string' && RE_HORA.test(s.exit)) out.settings.exit = s.exit;
+    return out;
+  }
+  function load() {
+    try {
+      localStorage.setItem(KEY + '-test', '1');
+      localStorage.removeItem(KEY + '-test');
+      var raw = localStorage.getItem(KEY);
+      if (raw) { var clean = sanitize(JSON.parse(raw)); if (clean) state = clean; }
+    } catch (e) { storageOk = false; }
+  }
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify(state)); }
+    catch (e) { storageOk = false; }
+    $('avisoDatos').hidden = storageOk;
+  }
+
+  var hoyK = keyOf(new Date());
+  var view = { y: new Date().getFullYear(), m: new Date().getMonth() };
+  var selected = hoyK;
+
+  /* Aviso emergente */
+  var toastTimer;
+  function hideToast() { $('toast').hidden = true; }
+  function toast(msg, undo) {
+    clearTimeout(toastTimer);
+    $('toastTxt').textContent = msg;
+    var u = $('toastUndo');
+    u.hidden = !undo;
+    u.onclick = function () { if (undo) undo(); hideToast(); };
+    $('toast').hidden = false;
+    toastTimer = setTimeout(hideToast, 6000);
+  }
+
+  /* Pintado */
+  function renderCabecera() {
+    var f = new Date().toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+    $('fecha').textContent = f.charAt(0).toUpperCase() + f.slice(1);
+  }
+
+  function renderAviso() {
+    var now = new Date();
+    var k = keyOf(now);
+    var box = $('aviso');
+    if (!state.entries[k] && isWork(now) && hm(now) >= state.settings.exit) {
+      box.textContent = 'Son las ' + hm(now) + ' y hoy no consta tu fichaje de salida. Si ya has fichado, apúntalo ahora.';
+      box.hidden = false;
+    } else {
+      box.hidden = true;
+    }
+  }
+
+  function renderEstado() {
+    var k = keyOf(new Date());
+    var t = state.entries[k];
+    var el = $('estado');
+    el.className = 'tarjeta estado' + (t ? ' hecho' : '');
+    if (t) {
+      el.innerHTML = '<div class="etiqueta">Hoy ya has fichado</div>' +
+        '<div class="hora-grande">' + t + '</div>' +
+        '<button type="button" class="btn" id="btnCambiar">Cambiar hora</button>';
+      $('btnCambiar').onclick = function () { selectDay(k); $('panel').scrollIntoView({ behavior: 'smooth', block: 'center' }); };
+    } else {
+      el.innerHTML = '<div class="etiqueta">Hoy aún no has fichado</div>' +
+        '<button type="button" class="btn relleno grande" id="btnFichar">He fichado</button>' +
+        '<p class="suave">Pulsa justo después de pasar la tarjeta.</p>';
+      $('btnFichar').onclick = fichar;
+    }
+  }
+
+  function renderCal() {
+    $('mesTitulo').textContent = MESES[view.m] + ' ' + view.y;
+    var first = new Date(view.y, view.m, 1);
+    var off = (first.getDay() + 6) % 7;
+    var n = new Date(view.y, view.m + 1, 0).getDate();
+    var h = '';
+    for (var i = 0; i < off; i++) h += '<span class="celda vacia" aria-hidden="true"></span>';
+    for (var d = 1; d <= n; d++) {
+      var date = new Date(view.y, view.m, d);
+      var k = keyOf(date);
+      var t = state.entries[k];
+      var fut = k > hoyK;
+      var work = isWork(date);
+      var pend = !t && !fut && k < hoyK && work;
+      var cls = 'celda';
+      if (t) cls += work ? ' ok' : ' extra';
+      else if (pend) cls += ' pend';
+      if (k === hoyK) cls += ' hoy';
+      if (k === selected) cls += ' sel';
+      var label = esDia(date) + (t ? ', fichado a las ' + t + (work ? '' : ', día extra') : (pend ? ', sin apuntar' : ''));
+      h += '<button type="button" class="' + cls + '" data-k="' + k + '" aria-label="' + label + '"' + (fut ? ' disabled' : '') + '>' +
+           '<span class="n">' + d + '</span><span class="t">' + (t || '') + '</span></button>';
+    }
+    $('rejilla').innerHTML = h;
+    var cur = new Date();
+    $('mesSig').disabled = (view.y > cur.getFullYear()) || (view.y === cur.getFullYear() && view.m >= cur.getMonth());
+  }
+
+  var borrarTimer;
+  function renderPanel() {
+    var d = fromKey(selected);
+    var t = state.entries[selected];
+    var fut = selected > hoyK;
+    var work = isWork(d);
+    var titulo = esDia(d);
+    var h = '<h2>' + titulo + '</h2>';
+    if (fut) {
+      h += '<p class="suave">Este día todavía no ha llegado, así que no se puede fichar.</p>';
+    } else {
+      if (t) {
+        h += '<p class="suave">Fichaje guardado a las <strong>' + t + '</strong>' + (work ? '' : ' · <span class="etq-extra">Día extra</span>') + '</p>';
+      } else {
+        h += '<p class="suave">' + (work ? 'No hay fichaje apuntado este día.' : 'Día fuera de tu jornada, sin fichaje.') + '</p>';
+      }
+      var def = t || (selected === hoyK ? hm(new Date()) : state.settings.exit);
+      h += '<div class="campo"><label for="horaEdit">Hora de salida</label><input id="horaEdit" type="time" value="' + def + '"></div>' +
+           '<div class="fila"><button type="button" class="btn relleno" id="btnGuardar">' + (t ? 'Guardar cambio' : 'Añadir fichaje') + '</button>' +
+           (t ? '<button type="button" class="btn peligro" id="btnBorrar">Borrar</button>' : '') + '</div>' +
+           '<p class="msg" id="msg" role="status"></p>';
+    }
+    $('panel').innerHTML = h;
+    if (!fut) {
+      $('btnGuardar').onclick = guardarDia;
+      if (t) $('btnBorrar').onclick = borrarDia;
+    }
+  }
+
+  function renderResumen() {
+    var pref = view.y + '-' + pad(view.m + 1) + '-';
+    var total = 0, extras = [];
+    Object.keys(state.entries).forEach(function (k) {
+      if (k.indexOf(pref) !== 0) return;
+      total++;
+      var d = fromKey(k);
+      if (!isWork(d)) extras.push(d);
+    });
+    extras.sort(function (a, b) { return a - b; });
+    var n = new Date(view.y, view.m + 1, 0).getDate();
+    var pend = 0;
+    for (var d = 1; d <= n; d++) {
+      var date = new Date(view.y, view.m, d);
+      var k = keyOf(date);
+      if (k < hoyK && isWork(date) && !state.entries[k]) pend++;
+    }
+    var h = '<h2>Resumen de ' + MESES[view.m] + '</h2><div class="datos">' +
+      '<div class="dato"><b>' + total + '</b><span>Fichados</span></div>' +
+      '<div class="dato"><b>' + extras.length + '</b><span>Días extra</span></div>' +
+      '<div class="dato"><b>' + pend + '</b><span>Sin apuntar</span></div></div>';
+    if (extras.length) {
+      h += '<p class="extra-lista">Días extra: ' + extras.map(function (d) { return DIAS_CORTO[d.getDay()] + ' ' + d.getDate(); }).join(', ') + '</p>';
+    }
+    $('resumen').innerHTML = h;
+  }
+
+  function renderAjustes() {
+    $('chips').innerHTML = ORDEN.map(function (n) {
+      var on = state.settings.workdays.indexOf(n) !== -1;
+      return '<button type="button" class="chip" data-d="' + n + '" aria-pressed="' + on + '" aria-label="' + NOMBRE[n] + '">' + ETQ[n] + '</button>';
+    }).join('');
+    $('horaAviso').value = state.settings.exit;
+  }
+
+  function renderAll() {
+    renderCabecera();
+    renderAviso();
+    renderEstado();
+    renderCal();
+    renderPanel();
+    renderResumen();
+  }
+
+  /* Acciones */
+  function selectDay(k) {
+    selected = k;
+    var d = fromKey(k);
+    view = { y: d.getFullYear(), m: d.getMonth() };
+    renderCal();
+    renderPanel();
+    renderResumen();
+  }
+
+  /* Gatito */
+  var gatoTimer, gatoAlCerrar = null;
+  function cerrarGato() {
+    clearTimeout(gatoTimer);
+    var g = $('gato');
+    if (g.hidden) return;
+    g.hidden = true;
+    var cb = gatoAlCerrar;
+    gatoAlCerrar = null;
+    if (cb) cb();
+  }
+  function mostrarGato(hora, alCerrar) {
+    $('gatoHora').textContent = 'Salida apuntada a las ' + hora;
+    gatoAlCerrar = alCerrar;
+    $('gato').hidden = false;
+    clearTimeout(gatoTimer);
+    gatoTimer = setTimeout(cerrarGato, 5500);
+    $('gatoOk').focus();
+  }
+  $('gatoOk').onclick = cerrarGato;
+  $('gato').addEventListener('click', function (e) { if (e.target === $('gato')) cerrarGato(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') cerrarGato(); });
+
+  function fichar() {
+    var now = new Date();
+    var k = keyOf(now);
+    var prev = state.entries[k];
+    state.entries[k] = hm(now);
+    save();
+    selected = k;
+    view = { y: now.getFullYear(), m: now.getMonth() };
+    renderAll();
+    var hora = state.entries[k];
+    var deshacer = function () {
+      if (prev === undefined) delete state.entries[k]; else state.entries[k] = prev;
+      save();
+      renderAll();
+    };
+    mostrarGato(hora, function () { toast('Fichaje guardado a las ' + hora, deshacer); });
+  }
+
+  function mensaje(txt) { var m = $('msg'); if (m) m.textContent = txt; }
+
+  function guardarDia() {
+    var v = $('horaEdit').value;
+    if (!RE_HORA.test(v)) { mensaje('Escribe una hora válida, por ejemplo 15:05.'); return; }
+    if (selected === hoyK && v > hm(new Date())) { mensaje('Esa hora todavía no ha llegado.'); return; }
+    state.entries[selected] = v;
+    save();
+    renderAll();
+    toast('Fichaje guardado: ' + v);
+  }
+
+  function borrarDia() {
+    var b = $('btnBorrar');
+    if (b.dataset.seguro === '1') {
+      clearTimeout(borrarTimer);
+      delete state.entries[selected];
+      save();
+      renderAll();
+      toast('Fichaje borrado');
+      return;
+    }
+    b.dataset.seguro = '1';
+    b.textContent = '¿Seguro? Toca otra vez';
+    borrarTimer = setTimeout(function () {
+      var x = $('btnBorrar');
+      if (x) { x.dataset.seguro = ''; x.textContent = 'Borrar'; }
+    }, 4000);
+  }
+
+  /* Eventos */
+  $('rejilla').addEventListener('click', function (e) {
+    var b = e.target.closest('.celda[data-k]');
+    if (b && !b.disabled) selectDay(b.dataset.k);
+  });
+  $('mesAnt').onclick = function () {
+    view = view.m === 0 ? { y: view.y - 1, m: 11 } : { y: view.y, m: view.m - 1 };
+    renderCal(); renderResumen();
+  };
+  $('mesSig').onclick = function () {
+    view = view.m === 11 ? { y: view.y + 1, m: 0 } : { y: view.y, m: view.m + 1 };
+    renderCal(); renderResumen();
+  };
+  $('chips').addEventListener('click', function (e) {
+    var b = e.target.closest('.chip');
+    if (!b) return;
+    var n = Number(b.dataset.d);
+    var w = state.settings.workdays;
+    var i = w.indexOf(n);
+    if (i === -1) w.push(n); else w.splice(i, 1);
+    save();
+    renderAjustes();
+    renderAll();
+  });
+  $('horaAviso').addEventListener('change', function () {
+    var v = $('horaAviso').value;
+    if (RE_HORA.test(v)) { state.settings.exit = v; save(); renderAviso(); }
+  });
+
+  /* Copia de seguridad */
+  function msgCopia(t) { $('msgCopia').textContent = t; $('msgCopia').style.color = 'var(--muted)'; }
+  $('detCopia').addEventListener('toggle', function () {
+    if ($('detCopia').open) $('copia').value = JSON.stringify(state);
+  });
+  $('btnCopiar').onclick = function () {
+    var ta = $('copia');
+    ta.value = JSON.stringify(state);
+    function manual() { ta.focus(); ta.select(); msgCopia('Selecciona el texto y cópialo a mano.'); }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(ta.value).then(function () { msgCopia('Copiado.'); }, manual);
+    } else { manual(); }
+  };
+  var restTimer;
+  $('btnRestaurar').onclick = function () {
+    var b = $('btnRestaurar');
+    var clean = null;
+    try { clean = sanitize(JSON.parse($('copia').value)); } catch (e) {}
+    if (!clean) { msgCopia('El texto no es una copia válida.'); return; }
+    if (b.dataset.seguro !== '1') {
+      b.dataset.seguro = '1';
+      b.textContent = '¿Seguro? Toca otra vez';
+      msgCopia('Restaurar sustituye los datos actuales.');
+      restTimer = setTimeout(function () { b.dataset.seguro = ''; b.textContent = 'Restaurar'; }, 4000);
+      return;
+    }
+    clearTimeout(restTimer);
+    b.dataset.seguro = '';
+    b.textContent = 'Restaurar';
+    state = clean;
+    save();
+    renderAjustes();
+    renderAll();
+    msgCopia('Datos restaurados: ' + Object.keys(state.entries).length + ' fichajes.');
+  };
+
+  /* Arranque */
+  load();
+  $('avisoDatos').hidden = storageOk;
+  renderAjustes();
+  renderAll();
+
+  function refrescar() {
+    var k = keyOf(new Date());
+    if (k !== hoyK) { hoyK = k; selected = k; var d = new Date(); view = { y: d.getFullYear(), m: d.getMonth() }; renderAll(); }
+    else { renderCabecera(); renderAviso(); renderEstado(); }
+  }
+  setInterval(refrescar, 30000);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) refrescar(); });
+})();
+</script>
+
+</body>
+</html>
